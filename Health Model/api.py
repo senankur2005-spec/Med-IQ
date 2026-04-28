@@ -1,0 +1,54 @@
+from fastapi import FastAPI, UploadFile, File, HTTPException
+from pydantic import BaseModel
+from service import predict_health_status
+from report_reader import extract_values_from_report
+
+app = FastAPI(title="Health AI API")
+
+class PatientData(BaseModel):
+    Blood_glucose: float
+    HbA1C: float
+    Systolic_BP: float
+    Diastolic_BP: float
+    LDL: float
+    HDL: float
+    Triglycerides: float
+    Haemoglobin: float
+    MCV: float
+
+@app.get("/")
+def root():
+    return {"status": "healthy", "message": "Health AI API is operational"}
+
+# ---------- Manual input ----------
+@app.post("/predict")
+def predict(data: PatientData):
+    # Get prediction from your model
+    result = predict_health_status(data.model_dump())
+    return result
+
+@app.post("/predict-from-report")
+async def predict_from_report(file: UploadFile = File(...)):
+    try:
+        values = await extract_values_from_report(file)
+
+        print("EXTRACTED VALUES:", values)
+
+        result = predict_health_status(values)
+
+        print("MODEL RESULT:", result)
+
+        return {
+            "extracted_values": values,
+            "prediction": result
+        }
+
+    except Exception as e:
+        import traceback
+        traceback.print_exc()   # 🔥 THIS IS CRITICAL
+        print("FULL ERROR:", e)
+        raise
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8005)
